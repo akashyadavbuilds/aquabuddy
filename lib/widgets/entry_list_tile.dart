@@ -59,10 +59,8 @@ class EntryListTile extends StatelessWidget {
                       : AquaDateUtils.toTimeDisplay(entry.timestamp),
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withAlpha(130),
+                    color:
+                        Theme.of(context).colorScheme.onSurface.withAlpha(130),
                   ),
                 ),
               ],

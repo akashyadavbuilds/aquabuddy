@@ -21,8 +21,7 @@ void main() {
         makeEntry('3', 100, yesterday),
       ];
       expect(HydrationCalculator.dailyTotalMl(entries, today), equals(750));
-      expect(
-          HydrationCalculator.dailyTotalMl(entries, yesterday), equals(100));
+      expect(HydrationCalculator.dailyTotalMl(entries, yesterday), equals(100));
     });
 
     test('returns 0 for a day with no entries', () {

@@ -18,7 +18,7 @@ void main() {
     });
 
     test('round-trip conversion preserves value', () {
-      final originalMl = 500;
+      const originalMl = 500;
       final oz = UnitConverter.mlToOz(originalMl.toDouble());
       final backToMl = UnitConverter.ozToMl(oz);
       expect(backToMl, closeTo(originalMl.toDouble(), 0.01));

@@ -50,8 +50,8 @@ class WaterProvider extends ChangeNotifier {
 
   // --- CRUD ---
 
-  Future<void> addEntry(int amountMl) async {
-    if (amountMl <= 0) return;
+  Future<bool> addEntry(int amountMl) async {
+    if (amountMl <= 0) return false;
     final entry = WaterEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       amountMl: amountMl,
@@ -61,34 +61,43 @@ class WaterProvider extends ChangeNotifier {
       await _repo.insertEntry(entry);
       _entries.insert(0, entry);
       _error = null;
+      notifyListeners();
+      return true;
     } catch (e) {
       _error = 'Failed to save entry: $e';
+      notifyListeners();
+      return false;
     }
-    notifyListeners();
   }
 
-  Future<void> deleteEntry(String id) async {
-    final entry = _entries.firstWhere((e) => e.id == id);
+  Future<bool> deleteEntry(String id) async {
+    final idx = _entries.indexWhere((e) => e.id == id);
+    if (idx == -1) return false;
+
+    final entry = _entries[idx];
     _lastDeleted = entry;
     try {
       await _repo.deleteEntry(id);
       _entries.removeWhere((e) => e.id == id);
       _error = null;
+      notifyListeners();
+      return true;
     } catch (e) {
       _lastDeleted = null;
       _error = 'Failed to delete entry: $e';
+      notifyListeners();
+      return false;
     }
-    notifyListeners();
   }
 
   Future<void> undoDelete() async {
     final entry = _lastDeleted;
     if (entry == null) return;
+    _lastDeleted = null;
     try {
       await _repo.insertEntry(entry);
       _entries.add(entry);
       _entries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      _lastDeleted = null;
       _error = null;
     } catch (e) {
       _error = 'Failed to restore entry: $e';

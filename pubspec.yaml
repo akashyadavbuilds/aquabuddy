@@ -2,7 +2,7 @@ name: aquabuddy
 description: "AquaBuddy - Your daily hydration companion."
 publish_to: 'none'
 
-version: 1.0.1+2
+version: 1.2.0+3
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

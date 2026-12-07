@@ -7,6 +7,7 @@ import '../../models/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/unit_converter.dart';
 import '../../utils/date_utils.dart';
+import '../../utils/toast_helper.dart';
 import '../../widgets/water_drop_progress.dart';
 import '../../widgets/quick_add_button.dart';
 import '../../widgets/entry_list_tile.dart';
@@ -15,24 +16,30 @@ import '../../widgets/add_water_dialog.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  void _addWater(BuildContext context, int amountMl) {
+  Future<void> _addWater(BuildContext context, int amountMl) async {
     final waterProvider = context.read<WaterProvider>();
     final settingsProvider = context.read<SettingsProvider>();
     final previousTotal = waterProvider.todayTotalMl;
-    waterProvider.addEntry(amountMl).then((_) {
-      if (!context.mounted) return;
-      final goalMl = settingsProvider.settings.dailyGoalMl;
-      final newTotal = waterProvider.todayTotalMl;
-      if (newTotal >= goalMl && previousTotal < goalMl) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🎉 Daily goal achieved! Great job staying hydrated!'),
-            backgroundColor: AppColors.success,
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
-    });
+    final ok = await waterProvider.addEntry(amountMl);
+    if (!context.mounted) return;
+    if (!ok) {
+      ToastHelper.showMessage(
+        context,
+        waterProvider.error ?? 'Failed to log water intake.',
+        isError: true,
+      );
+      return;
+    }
+
+    final goalMl = settingsProvider.settings.dailyGoalMl;
+    final newTotal = waterProvider.todayTotalMl;
+    if (newTotal >= goalMl && previousTotal < goalMl) {
+      ToastHelper.showMessage(
+        context,
+        '🎉 Daily goal achieved! Great job staying hydrated!',
+        isSuccess: true,
+      );
+    }
   }
 
   void _showCustomDialog(BuildContext context, bool isOz) {
@@ -45,19 +52,19 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  void _deleteEntry(BuildContext context, String id) {
-    context.read<WaterProvider>().deleteEntry(id).then((_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Entry deleted'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => context.read<WaterProvider>().undoDelete(),
-          ),
-          duration: const Duration(seconds: 4),
-        ),
+  Future<void> _deleteEntry(BuildContext context, String id) async {
+    final waterProvider = context.read<WaterProvider>();
+    final deleted = await waterProvider.deleteEntry(id);
+    if (!context.mounted) return;
+    if (!deleted) {
+      ToastHelper.showMessage(
+        context,
+        waterProvider.error ?? 'Failed to delete entry.',
+        isError: true,
       );
-    });
+      return;
+    }
+    ToastHelper.showUndoDeleteToast(context, waterProvider);
   }
 
   @override
@@ -72,15 +79,14 @@ class HomeScreen extends StatelessWidget {
     final remainingMl = (goalMl - totalMl).clamp(0, goalMl);
     final goalReached = totalMl >= goalMl;
 
-    // Quick-add amounts in ml (convert for display)
-    final quickAmounts = [150, 250, 500];
+    const quickAmounts = [150, 250, 500];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('AquaBuddy'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 12),
             child: Icon(
               Icons.water_drop,
               color: goalReached
@@ -98,11 +104,18 @@ class HomeScreen extends StatelessWidget {
               onRefresh: () => waterProvider.init(),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (waterProvider.error != null) ...[
+                      _ErrorBanner(
+                        message: waterProvider.error!,
+                        onRetry: () => waterProvider.init(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
                     // Greeting
                     Text(
                       '${AquaDateUtils.friendlyGreeting()} 👋',
@@ -135,7 +148,7 @@ class HomeScreen extends StatelessWidget {
 
                     // Stats row
                     if (goalReached)
-                      _GoalAchievedBanner()
+                      const _GoalAchievedBanner()
                     else
                       _StatsRow(
                         remainingMl: remainingMl,
@@ -202,7 +215,7 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 8),
 
                     if (todayEntries.isEmpty)
-                      _EmptyState()
+                      const _EmptyState()
                     else
                       Card(
                         child: Padding(
@@ -214,8 +227,7 @@ class HomeScreen extends StatelessWidget {
                                   (e) => EntryListTile(
                                     entry: e,
                                     isOz: isOz,
-                                    onDelete: () =>
-                                        _deleteEntry(context, e.id),
+                                    onDelete: () => _deleteEntry(context, e.id),
                                   ),
                                 )
                                 .toList(),
@@ -240,11 +252,46 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                   ],
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorBanner({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.red.withAlpha(25),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.withAlpha(80)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(fontSize: 12, color: Colors.red),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -281,10 +328,7 @@ class _StatsRow extends StatelessWidget {
             Container(
               width: 1,
               height: 36,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withAlpha(30),
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(30),
             ),
             Expanded(
               child: _InfoItem(
@@ -337,6 +381,8 @@ class _InfoItem extends StatelessWidget {
 }
 
 class _GoalAchievedBanner extends StatelessWidget {
+  const _GoalAchievedBanner();
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -346,16 +392,15 @@ class _GoalAchievedBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.success.withAlpha(80)),
       ),
-      child: Row(
+      child: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.check_circle_rounded,
-              color: AppColors.success, size: 22),
-          const SizedBox(width: 10),
+          Icon(Icons.check_circle_rounded, color: AppColors.success, size: 22),
+          SizedBox(width: 10),
           Flexible(
             child: Text(
               "🎉 Daily goal achieved! You're well hydrated!",
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.success,
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
@@ -369,6 +414,8 @@ class _GoalAchievedBanner extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -386,8 +433,7 @@ class _EmptyState extends StatelessWidget {
               'No water logged yet today.',
               style: TextStyle(
                 fontSize: 15,
-                color:
-                    Theme.of(context).colorScheme.onSurface.withAlpha(100),
+                color: Theme.of(context).colorScheme.onSurface.withAlpha(100),
               ),
             ),
             const SizedBox(height: 4),
@@ -395,8 +441,7 @@ class _EmptyState extends StatelessWidget {
               'Tap a quick-add button to get started!',
               style: TextStyle(
                 fontSize: 13,
-                color:
-                    Theme.of(context).colorScheme.onSurface.withAlpha(70),
+                color: Theme.of(context).colorScheme.onSurface.withAlpha(70),
               ),
             ),
           ],

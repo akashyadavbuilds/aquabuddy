@@ -41,8 +41,7 @@ class StatisticsScreen extends StatelessWidget {
         title: const Text('Statistics'),
       ),
       body: SingleChildScrollView(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 104),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -60,7 +59,7 @@ class StatisticsScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
                 child: last7Totals.every((t) => t == 0)
-                    ? _ChartEmptyState()
+                    ? const _ChartEmptyState()
                     : _HydrationChart(
                         days: last7Days,
                         totals: last7Totals,
@@ -94,14 +93,14 @@ class StatisticsScreen extends StatelessWidget {
                 StatCard(
                   title: 'Daily Average',
                   value: UnitConverter.formatAmount(avgMl.round(), isOz),
-                  subtitle: 'Last 7 active days',
+                  subtitle: 'Active days (7d)',
                   icon: Icons.bar_chart_rounded,
                   iconColor: primaryColor,
                 ),
                 StatCard(
                   title: 'Goal Completion',
                   value: '$goalPercent%',
-                  subtitle: 'vs. daily goal',
+                  subtitle: 'Avg vs. daily goal',
                   icon: Icons.track_changes_rounded,
                   iconColor: AppColors.warning,
                 ),
@@ -122,7 +121,7 @@ class StatisticsScreen extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -160,14 +159,31 @@ class _HydrationChart extends StatelessWidget {
         BarChartData(
           maxY: maxValue,
           minY: 0,
+          barTouchData: BarTouchData(
+            enabled: true,
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) =>
+                  isDark ? AppColors.darkSurface : AppColors.primary,
+              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                final dayLabel = AquaDateUtils.toShortDisplay(days[groupIndex]);
+                final amount =
+                    UnitConverter.formatAmount(totals[groupIndex], isOz);
+                return BarTooltipItem(
+                  '$dayLabel\n$amount',
+                  const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                );
+              },
+            ),
+          ),
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
             getDrawingHorizontalLine: (value) => FlLine(
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withAlpha(20),
+              color: Theme.of(context).colorScheme.onSurface.withAlpha(20),
               strokeWidth: 1,
             ),
             horizontalInterval: maxValue / 4,
@@ -220,16 +236,15 @@ class _HydrationChart extends StatelessWidget {
                 },
               ),
             ),
-            topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false)),
+            topTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles:
+                const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           ),
           barGroups: List.generate(days.length, (i) {
             final total = totals[i].toDouble();
             final goalReached = totals[i] >= goalMl;
-            final isToday =
-                AquaDateUtils.isSameDay(days[i], DateTime.now());
+            final isToday = AquaDateUtils.isSameDay(days[i], DateTime.now());
             return BarChartGroupData(
               x: i,
               barRods: [
@@ -258,7 +273,7 @@ class _HydrationChart extends StatelessWidget {
                 label: HorizontalLineLabel(
                   show: true,
                   alignment: Alignment.topRight,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: AppColors.warning,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -276,6 +291,8 @@ class _HydrationChart extends StatelessWidget {
 }
 
 class _ChartEmptyState extends StatelessWidget {
+  const _ChartEmptyState();
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -293,8 +310,7 @@ class _ChartEmptyState extends StatelessWidget {
             Text(
               'No data for the last 7 days.',
               style: TextStyle(
-                color:
-                    Theme.of(context).colorScheme.onSurface.withAlpha(100),
+                color: Theme.of(context).colorScheme.onSurface.withAlpha(100),
               ),
             ),
           ],

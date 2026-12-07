@@ -20,8 +20,8 @@ class WaterDropProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = goalMl > 0 ? consumedMl / goalMl : 0.0;
-    final percent = (progress * 100).clamp(0, 100).round();
+    final targetProgress = goalMl > 0 ? consumedMl / goalMl : 0.0;
+    final percent = (targetProgress * 100).clamp(0, 100).round();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = isDark ? AppColors.secondary : AppColors.primary;
     final trackColor =
@@ -30,30 +30,41 @@ class WaterDropProgress extends StatelessWidget {
     final consumedDisplay = UnitConverter.formatAmountRaw(consumedMl, isOz);
     final goalDisplay = UnitConverter.formatAmount(goalMl, isOz);
     final unitLabel = isOz ? 'oz' : 'ml';
+    final goalMet = targetProgress >= 1.0;
 
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: Size(size, size),
-            painter: CircularProgressPainter(
-              progress: progress,
-              trackColor: trackColor,
-              progressColor: primaryColor,
-              strokeWidth: 16,
-            ),
-          ),
-          Column(
+    return Semantics(
+      label:
+          'Daily hydration progress: $consumedDisplay $unitLabel of $goalDisplay, $percent percent',
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: targetProgress.clamp(0.0, 1.0)),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedProgress, child) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: Size(size, size),
+                  painter: CircularProgressPainter(
+                    progress: animatedProgress,
+                    trackColor: trackColor,
+                    progressColor: goalMet ? AppColors.success : primaryColor,
+                    strokeWidth: 16,
+                  ),
+                ),
+                child!,
+              ],
+            );
+          },
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 Icons.water_drop_rounded,
-                color: progress >= 1.0
-                    ? AppColors.success
-                    : primaryColor,
+                color: goalMet ? AppColors.success : primaryColor,
                 size: 32,
               ),
               const SizedBox(height: 4),
@@ -70,10 +81,7 @@ class WaterDropProgress extends StatelessWidget {
                 style: TextStyle(
                   fontSize: size * 0.065,
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withAlpha(140),
+                  color: Theme.of(context).colorScheme.onSurface.withAlpha(140),
                 ),
               ),
               const SizedBox(height: 2),
@@ -82,24 +90,19 @@ class WaterDropProgress extends StatelessWidget {
                 style: TextStyle(
                   fontSize: size * 0.07,
                   fontWeight: FontWeight.w600,
-                  color: progress >= 1.0
-                      ? AppColors.success
-                      : primaryColor,
+                  color: goalMet ? AppColors.success : primaryColor,
                 ),
               ),
               Text(
                 'of $goalDisplay',
                 style: TextStyle(
                   fontSize: size * 0.055,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withAlpha(100),
+                  color: Theme.of(context).colorScheme.onSurface.withAlpha(100),
                 ),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
